@@ -424,6 +424,7 @@
         `, true);
       }
 
+      window.closeModal = closeModal;
       function parseDobMonthDay(dobStr) {
         const s = String(dobStr || '').trim();
         if (!s) return null;
@@ -597,7 +598,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
               <button type="button" data-send-bday-channel="portal" class="rounded-xl bg-fuchsia-700 hover:bg-fuchsia-600 text-white px-4 py-2 text-xs font-bold">🎉 Forward to Member Portal Only</button>
-              <button type="button" onclick="closeModal()" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Close</button>
+              <button type="button" data-close-modal="1" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Close</button>
             </div>
           </div>
         `);
@@ -652,7 +653,7 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-2 pt-2">
-              <button type="button" onclick="closeModal()" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+              <button type="button" data-close-modal="1" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
               <button type="submit" class="rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white px-4 py-2 text-xs font-bold">🔑 Save &amp; Give Leader Login</button>
             </div>
           </form>
@@ -719,7 +720,7 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-2 pt-2">
-              <button type="button" onclick="closeModal()" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+              <button type="button" data-close-modal="1" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
               <button type="submit" class="rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white px-4 py-2 text-xs font-bold">🔑 Save &amp; Give Teacher Login</button>
             </div>
           </form>
@@ -5602,6 +5603,11 @@ Members: ${(ab.members || []).map((x) => `${x.name} (${(x.roles || []).join(', '
           addAudit(`Rejected class member request ${rid} for ${req.className}`);
           saveState(); renderView();
           showToast('Class member request rejected.', 'warn');
+          return;
+        }
+        const closeModalAttrBtn = target.closest && target.closest('[data-close-modal]');
+        if (closeModalAttrBtn) {
+          closeModal();
           return;
         }
         const openBdayWishBtn = target.closest && target.closest('[data-open-bday-wish]');
