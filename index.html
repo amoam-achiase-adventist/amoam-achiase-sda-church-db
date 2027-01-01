@@ -928,6 +928,39 @@
           </div>
         `);
       }
+      function openEditResendClassOfferingModal(coId) {
+        const co = (state.classOfferings || []).find((x) => x.id === coId);
+        if (!co) return;
+        const coCls = (state.sabbathClasses || []).find((c) => c.id === co.classId);
+        const canEditCo = isAdmin() || isSabbathSchoolLeader() || (isTeacherOnly() && coCls && isTeacherAssignedToClass(coCls));
+        if (!canEditCo) { showToast('Only Admin, Sabbath School Leader, or the assigned Class Teacher can edit and resend this offering.', 'error'); return; }
+        openModal(`Edit & Resend Class Offering — ${coCls ? coCls.name : co.classId}`, `
+          <form id="editResendCoForm" data-co-id="${escapeAttr(co.id)}" class="space-y-3 text-sm">
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              Current status: <strong>${escapeText(co.treasuryApprovalStatus || 'Returned')}</strong><br/>
+              Saving below will update this offering and resend it to <strong>Sabbath School Vetting</strong> automatically.
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Offering Date *</label>
+                <input required type="date" name="date" value="${escapeAttr(co.date || new Date().toISOString().slice(0, 10))}" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Offering Amount (GH₵) *</label>
+                <input required type="number" step="0.01" min="0.01" name="amount" value="${escapeAttr(Number(co.amount || 0).toFixed(2))}" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Note (optional)</label>
+              <input name="note" value="${escapeAttr(co.note || '')}" placeholder="e.g. Corrected Sabbath School Offering" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button type="button" data-close-modal="1" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+              <button type="submit" class="rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 text-xs font-bold">✓ Save &amp; Resend Offering</button>
+            </div>
+          </form>
+        `);
+      }
       function openGiveDeptLeaderLoginModal(deptId) {
         if (!isAdmin()) { showToast('Only Admin can give login access to Ministry / Department leaders.', 'error'); return; }
         const d = (state.departments || []).find((x) => x.id === deptId);
@@ -2157,7 +2190,7 @@
                           ${needsVet && canVet ? `
                             <div class="flex flex-wrap items-center gap-2">
                               <button type="button" data-ss-vet-offering="${escapeAttr(co.id)}" class="rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 text-[11px] font-bold">✓ Vet Offering</button>
-                              ${(isAdmin() && st === 'Returned by Treasury') ? `<button type="button" data-admin-del-class-offering="${escapeAttr(co.id)}" class="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1.5 text-[11px] font-bold">🗑️ Delete</button>` : ''}
+                              ${((isAdmin() || isSabbathSchoolLeader()) && /return/i.test(st)) ? `<button type="button" data-admin-del-class-offering="${escapeAttr(co.id)}" class="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1.5 text-[11px] font-bold">🗑️ Delete</button>` : ''}
                               <button type="button" data-ss-return-offering="${escapeAttr(co.id)}" class="rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 px-2.5 py-1.5 text-[11px] font-semibold">↩ Return</button>
                             </div>
                           ` : ''}
@@ -2269,7 +2302,20 @@
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Forwarded Class Offerings</div>
                 ${offerings.length ? offerings.slice(0, 20).map((co) => {
                   const cls = classes.find((c) => c.id === co.classId);
-                  return `<div class="rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center justify-between gap-2"><div><strong>${escapeText(cls ? cls.name : co.classId)}</strong> • ${escapeText(co.date)} • <strong class="text-emerald-700">${formatGhc(co.amount)}</strong></div><span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${getBudgetStatusBadge(co.treasuryApprovalStatus === 'Disapproved' ? 'Rejected' : (co.treasuryApprovalStatus || 'Pending Approval'))}">${escapeText(co.treasuryApprovalStatus || 'Pending Approval')}</span></div>`;
+                  const _st = co.treasuryApprovalStatus || 'Pending Approval';
+                  const _isRet = /return/i.test(_st);
+                  const _canActRet = _isRet && (isAdmin() || isSabbathSchoolLeader() || (isTeacherOnly() && cls && isTeacherAssignedToClass(cls)));
+                  return `<div class="rounded-xl border ${_isRet ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white'} p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div><strong>${escapeText(cls ? cls.name : co.classId)}</strong> • ${escapeText(co.date)} • <strong class="text-emerald-700">${formatGhc(co.amount)}</strong></div>
+                      ${co.note ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeText(co.note)}</div>` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${getBudgetStatusBadge(_st === 'Disapproved' ? 'Rejected' : _st)}">${escapeText(_st)}</span>
+                      ${_canActRet ? `<button type="button" data-edit-resend-co="${escapeAttr(co.id)}" class="rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 px-2.5 py-1 text-[11px] font-bold">✏️ Edit &amp; Resend</button>
+                      <button type="button" data-admin-del-class-offering="${escapeAttr(co.id)}" class="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 text-[11px] font-bold">🗑️ Delete</button>` : ''}
+                    </div>
+                  </div>`;
                 }).join('') : '<p class="text-xs text-slate-500">No class offerings recorded yet.</p>'}
               </div>`
             )}
@@ -6098,12 +6144,19 @@ Members: ${(ab.members || []).map((x) => `${x.name} (${(x.roles || []).join(', '
           showToast(`Active period reset to Auto (${qy.label})`, 'ok');
           return;
         }
+        const editResendCoBtn = target.closest && target.closest('[data-edit-resend-co]');
+        if (editResendCoBtn) {
+          openEditResendClassOfferingModal(editResendCoBtn.getAttribute('data-edit-resend-co') || '');
+          return;
+        }
         const adminDelCoBtn = target.closest && target.closest('[data-admin-del-class-offering]');
         if (adminDelCoBtn) {
-          if (!isAdmin()) { showToast('Only Admin can delete returned offerings.', 'error'); return; }
           const cid = adminDelCoBtn.getAttribute('data-admin-del-class-offering') || '';
           const co = (state.classOfferings || []).find((x) => x.id === cid);
           if (!co) return;
+          const coCls = (state.sabbathClasses || []).find((c) => c.id === co.classId);
+          const canDelCo = isAdmin() || isSabbathSchoolLeader() || (isTeacherOnly() && coCls && isTeacherAssignedToClass(coCls));
+          if (!canDelCo) { showToast('Only Admin, Sabbath School Leader, or the assigned Class Teacher can delete returned offerings.', 'error'); return; }
           openConfirmModal(
             'Delete Returned Offering',
             `Delete returned Sabbath School offering ${co.id} (${formatGhc(Number(co.amount || 0))})? A copy will be moved to the Dustbin.`,
@@ -7699,6 +7752,31 @@ Members: ${(ab.members || []).map((x) => `${x.name} (${(x.roles || []).join(', '
             addAudit(`${requester} requested adding ${memberIds.length} member(s) to Sabbath School class ${c.name} (Pending SS & Admin approval)`);
             saveState(); closeModal(); renderView();
             showToast(`Request submitted for ${memberIds.length} member(s). Waiting for Sabbath School & Admin approval.`, 'success');
+            return;
+          }
+          if (form.id === 'editResendCoForm') {
+            const coid = form.getAttribute('data-co-id') || '';
+            const co = (state.classOfferings || []).find((x) => x.id === coid);
+            if (!co) return;
+            const coCls = (state.sabbathClasses || []).find((c) => c.id === co.classId);
+            const canEditCo = isAdmin() || isSabbathSchoolLeader() || (isTeacherOnly() && coCls && isTeacherAssignedToClass(coCls));
+            if (!canEditCo) { showToast('Only Admin, Sabbath School Leader, or the assigned Class Teacher can edit and resend this offering.', 'error'); return; }
+            const fd = new FormData(form);
+            const amount = Math.round(Number(fd.get('amount') || 0) * 100) / 100;
+            const date = String(fd.get('date') || '').trim() || co.date;
+            const note = String(fd.get('note') || '').trim() || co.note || 'Sabbath School Offering';
+            if (!(amount > 0)) { showToast('Enter a valid offering amount.', 'warn'); return; }
+            co.amount = amount;
+            co.date = date;
+            co.note = note;
+            co.treasuryApprovalStatus = 'Pending Sabbath School Vetting';
+            co.syncedToTreasury = false;
+            co.ssVettedBy = '';
+            co.resentAt = new Date().toISOString();
+            co.resentBy = state.session?.fullName || 'Teacher';
+            addAudit(`Edited and resent returned Sabbath School offering ${co.id} (${formatGhc(amount)}) for ${coCls ? coCls.name : co.classId}`);
+            saveState(); closeModal(); renderShell(); renderView();
+            showToast(`Offering ${co.id} updated (${formatGhc(amount)}) and resent for Sabbath School vetting!`, 'success');
             return;
           }
           if (form.id === 'giveDeptLeaderLoginForm') {
